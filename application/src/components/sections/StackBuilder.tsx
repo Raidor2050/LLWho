@@ -45,6 +45,8 @@ function generateInstallScript(stack: StackSelection): string {
       'windsurf': 'echo "Download from windsurf.com"',
       'openhands': 'pip install openhands',
       'goose': 'brew install block/tap/goose',
+      'openclaw': 'npm install -g openclaw@latest && openclaw onboard',
+      'hermes-agent': 'curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash',
     }
     lines.push(installMap[id] ?? `echo "Install ${stack.harness.name}"`)
   }
