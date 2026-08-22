@@ -8,23 +8,44 @@ import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { providers } from '@/data/providers'
+import { runtimes } from '@/data/runtimes'
+import { modelFamilies } from '@/data/models'
 import { useAppStore } from '@/stores/app-store'
-import { ExternalLink, Key, X, Check, ArrowRight, ArrowLeft } from 'lucide-react'
-import type { Provider, ModelPricing } from '@/types'
+import { ExternalLink, Key, X, Check, ArrowRight, ArrowLeft, Cloud, HardDrive, Monitor, Cpu } from 'lucide-react'
+import type { Provider, ModelPricing, Runtime, ModelFamily } from '@/types'
+
+const difficultyLabels: Record<number, string> = {
+  1: 'Beginner',
+  2: 'Easy',
+  3: 'Intermediate',
+  4: 'Advanced',
+  5: 'Expert',
+}
 
 export function ProviderExplorer({ onNavigate }: { onNavigate: (section: string) => void }) {
+  const [sourceTab, setSourceTab] = useState<'cloud' | 'local'>('cloud')
   const [search, setSearch] = useState('')
   const [selectedProvider, setSelectedProvider] = useState<Provider | null>(null)
   const [selectedModel, setSelectedModel] = useState<ModelPricing | null>(null)
+  const [selectedRuntime, setSelectedRuntime] = useState<Runtime | null>(null)
+  const [selectedLocalModel, setSelectedLocalModel] = useState<ModelFamily | null>(null)
   const [step, setStep] = useState<'list' | 'detail' | 'model'>('list')
   const shouldReduce = useReducedMotion()
-  const { setProvider, setModel } = useAppStore()
+  const { stack, setProvider, setModel, setRuntime, setLocalModel } = useAppStore()
 
-  const filtered = useMemo(() => {
+  const filteredProviders = useMemo(() => {
     if (search === '') return providers
     return providers.filter((p) =>
       p.name.toLowerCase().includes(search.toLowerCase()) ||
       p.description.toLowerCase().includes(search.toLowerCase())
+    )
+  }, [search])
+
+  const filteredRuntimes = useMemo(() => {
+    if (search === '') return runtimes
+    return runtimes.filter((r) =>
+      r.name.toLowerCase().includes(search.toLowerCase()) ||
+      r.description.toLowerCase().includes(search.toLowerCase())
     )
   }, [search])
 
@@ -46,6 +67,34 @@ export function ProviderExplorer({ onNavigate }: { onNavigate: (section: string)
     if (selectedProvider && selectedModel) {
       setProvider(selectedProvider)
       setModel(selectedModel.name)
+      setRuntime(null)
+      setLocalModel(null)
+      onNavigate('stack')
+    }
+  }
+
+  const handleSelectRuntime = (runtime: Runtime) => {
+    setSelectedRuntime(runtime)
+  }
+
+  const handleConfirmRuntime = () => {
+    if (selectedRuntime) {
+      setRuntime(selectedRuntime)
+      setProvider(null)
+      setModel(null)
+      setLocalModel(null)
+      setSelectedRuntime(null)
+      setSelectedLocalModel(null)
+    }
+  }
+
+  const handleSelectLocalModel = (model: ModelFamily) => {
+    setSelectedLocalModel(model)
+  }
+
+  const handleConfirmLocalStack = () => {
+    if (selectedLocalModel) {
+      setLocalModel(selectedLocalModel)
       onNavigate('stack')
     }
   }
@@ -55,6 +104,8 @@ export function ProviderExplorer({ onNavigate }: { onNavigate: (section: string)
     setSelectedProvider(null)
     setSelectedModel(null)
   }
+
+  const runtimeSelected = stack.runtime
 
   return (
     <section className="py-24 px-4" id="providers">
@@ -68,24 +119,54 @@ export function ProviderExplorer({ onNavigate }: { onNavigate: (section: string)
               Choose Your Provider
             </h2>
             <p className="text-text-secondary font-body max-w-lg mx-auto">
-              A provider is the company that hosts the AI model and serves it through an API.
-              You pay per use, or use their free tier.
+              Pick where your model comes from: a cloud provider serving models through an API,
+              or a local runtime running open-weight AI on your own machine.
             </p>
+          </div>
+        </ScrollReveal>
+
+        <ScrollReveal>
+          <div className="flex justify-center gap-2 mb-8">
+            {([
+              { id: 'cloud' as const, label: 'Cloud APIs', icon: Cloud },
+              { id: 'local' as const, label: 'Local AI', icon: HardDrive },
+            ]).map((tab) => {
+              const TabIcon = tab.icon
+              const isActive = sourceTab === tab.id
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setSourceTab(tab.id)}
+                  className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-body font-medium rounded-button border transition-colors cursor-pointer ${
+                    isActive
+                      ? 'border-accent text-accent bg-accent/10'
+                      : 'border-border-default text-text-secondary hover:text-text-primary hover:border-border-strong'
+                  }`}
+                >
+                  <TabIcon size={14} />
+                  {tab.label}
+                  {tab.id === 'local' && runtimeSelected && (
+                    <Check size={12} className="text-emerald-400" />
+                  )}
+                </button>
+              )
+            })}
           </div>
         </ScrollReveal>
 
         <ScrollReveal>
           <div className="mb-8 max-w-md mx-auto">
             <Input
-              placeholder="Search providers..."
+              placeholder={sourceTab === 'cloud' ? 'Search providers...' : 'Search local runtimes...'}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
         </ScrollReveal>
 
+        {sourceTab === 'cloud' && (
         <StaggerList className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" staggerDelay={0.04}>
-          {filtered.map((provider) => (
+          {filteredProviders.map((provider) => (
             <StaggerItem key={provider.id}>
               <Card
                 hover
@@ -146,6 +227,141 @@ export function ProviderExplorer({ onNavigate }: { onNavigate: (section: string)
             </StaggerItem>
           ))}
         </StaggerList>
+        )}
+
+        {sourceTab === 'local' && (
+          <>
+            <StaggerList className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" staggerDelay={0.04}>
+              {filteredRuntimes.map((runtime) => {
+                const isSelected = runtimeSelected?.id === runtime.id
+                return (
+                  <StaggerItem key={runtime.id}>
+                    <Card
+                      hover
+                      selected={isSelected}
+                      onClick={() => handleSelectRuntime(runtime)}
+                      className="h-full"
+                    >
+                      <div className="flex items-start justify-between mb-3">
+                        <h3 className="font-display font-semibold text-sm text-text-primary">
+                          {runtime.name}
+                        </h3>
+                        {isSelected ? (
+                          <Badge variant="success">
+                            <Check size={10} className="mr-1" />
+                            Set
+                          </Badge>
+                        ) : (
+                          <Badge variant={runtime.difficulty <= 2 ? 'success' : runtime.difficulty === 3 ? 'warning' : 'error'}>
+                            {difficultyLabels[runtime.difficulty]}
+                          </Badge>
+                        )}
+                      </div>
+
+                      <p className="text-xs text-text-secondary font-body mb-3 line-clamp-2">
+                        {runtime.description}
+                      </p>
+
+                      <div className="flex flex-wrap gap-1 mb-3">
+                        {runtime.windows && <Badge variant="default">Windows</Badge>}
+                        {runtime.macos && <Badge variant="default">macOS</Badge>}
+                        {runtime.linux && <Badge variant="default">Linux</Badge>}
+                        {runtime.apiSupport && <Badge variant="accent">API</Badge>}
+                      </div>
+
+                      <div className="space-y-2 mb-3">
+                        <div className="flex items-center gap-2 text-xs font-body">
+                          <Monitor size={10} className="text-text-tertiary" />
+                          <span className="text-text-tertiary">RAM:</span>
+                          <span className="text-text-secondary font-mono text-[10px]">{runtime.ramRequirements}</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-xs font-body">
+                          <Cpu size={10} className="text-text-tertiary" />
+                          <span className="text-text-tertiary">GPU:</span>
+                          <span className="text-text-secondary font-mono text-[10px]">{runtime.gpuSupport}</span>
+                        </div>
+                      </div>
+                    </Card>
+                  </StaggerItem>
+                )
+              })}
+            </StaggerList>
+
+            {filteredRuntimes.length === 0 && (
+              <p className="text-center text-sm font-body text-text-muted py-12">
+                No runtimes match your search.
+              </p>
+            )}
+
+            {runtimeSelected && (
+              <ScrollReveal className="mt-16">
+                <div className="text-center mb-8">
+                  <p className="text-sm font-body text-accent tracking-widest uppercase mb-3">
+                    Choose a Model
+                  </p>
+                  <h3 className="font-display font-bold text-display-md tracking-tight mb-2">
+                    Pick a Model Family
+                  </h3>
+                  <p className="text-text-secondary font-body max-w-md mx-auto text-sm">
+                    Select an open-weight model family to run with {runtimeSelected.name}. All models run entirely on your hardware.
+                  </p>
+                </div>
+
+                <StaggerList className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" staggerDelay={0.04}>
+                  {modelFamilies.map((model) => {
+                    const isModelSelected = selectedLocalModel?.id === model.id
+                    return (
+                      <StaggerItem key={model.id}>
+                        <Card
+                          hover
+                          selected={isModelSelected}
+                          onClick={() => handleSelectLocalModel(model)}
+                          className="h-full"
+                        >
+                          <div className="flex items-start justify-between mb-3">
+                            <div>
+                              <h3 className="font-display font-semibold text-sm text-text-primary">
+                                {model.name}
+                              </h3>
+                              <p className="text-xs text-text-tertiary font-body">{model.creator}</p>
+                            </div>
+                            <Badge variant="accent">v{model.latestVersion}</Badge>
+                          </div>
+
+                          <p className="text-xs text-text-secondary font-body mb-3">
+                            {model.bestFor}
+                          </p>
+
+                          <div className="flex flex-wrap gap-1 mb-3">
+                            {model.sizes.slice(0, 5).map((size) => (
+                              <Badge key={size} variant="default">{size}</Badge>
+                            ))}
+                            {model.sizes.length > 5 && (
+                              <Badge variant="default">+{model.sizes.length - 5}</Badge>
+                            )}
+                          </div>
+
+                          <div className="text-xs text-text-tertiary font-body">
+                            <span className="text-text-muted">License:</span>{' '}
+                            <span className="font-mono text-[10px]">{model.license}</span>
+                          </div>
+                        </Card>
+                      </StaggerItem>
+                    )
+                  })}
+                </StaggerList>
+
+                {selectedLocalModel && (
+                  <div className="flex justify-center mt-8">
+                    <Button onClick={handleConfirmLocalStack} size="lg">
+                      Confirm {selectedLocalModel.name} — Build My Stack
+                    </Button>
+                  </div>
+                )}
+              </ScrollReveal>
+            )}
+          </>
+        )}
 
         <AnimatePresence mode="wait">
           {selectedProvider && step === 'detail' && (
@@ -313,6 +529,89 @@ export function ProviderExplorer({ onNavigate }: { onNavigate: (section: string)
                       'Select a model first'
                     )}
                   </Button>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+          {selectedRuntime && (
+            <motion.div
+              key="runtime"
+              initial={shouldReduce ? undefined : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={shouldReduce ? undefined : { opacity: 0 }}
+              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60"
+              onClick={() => setSelectedRuntime(null)}
+            >
+              <motion.div
+                initial={shouldReduce ? undefined : { scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={shouldReduce ? undefined : { scale: 0.95, opacity: 0 }}
+                className="bg-surface-2 border border-border-default rounded-card p-6 max-w-lg w-full max-h-[80vh] overflow-y-auto"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-start justify-between mb-4">
+                  <div>
+                    <h3 className="font-display font-bold text-lg text-text-primary">
+                      {selectedRuntime.name}
+                    </h3>
+                    <p className="text-sm text-text-secondary font-body mt-1">
+                      {selectedRuntime.description}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setSelectedRuntime(null)}
+                    className="p-1 text-text-muted hover:text-text-primary cursor-pointer"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+
+                <div className="space-y-4">
+                  <div>
+                    <h4 className="text-xs font-display font-semibold text-text-tertiary uppercase tracking-wider mb-2">Platforms</h4>
+                    <div className="flex flex-wrap gap-1">
+                      {selectedRuntime.windows && <Badge variant="default">Windows</Badge>}
+                      {selectedRuntime.macos && <Badge variant="default">macOS</Badge>}
+                      {selectedRuntime.linux && <Badge variant="default">Linux</Badge>}
+                    </div>
+                  </div>
+
+                  <div>
+                    <h4 className="text-xs font-display font-semibold text-text-tertiary uppercase tracking-wider mb-2">Hardware Requirements</h4>
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2 text-sm text-text-secondary font-body">
+                        <Cpu size={12} className="text-text-tertiary" />
+                        <span className="text-text-tertiary">CPU:</span>{' '}
+                        <span className="font-mono text-[11px]">{selectedRuntime.cpuRequirements}</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-sm text-text-secondary font-body">
+                        <Monitor size={12} className="text-text-tertiary" />
+                        <span className="text-text-tertiary">RAM:</span>{' '}
+                        <span className="font-mono text-[11px]">{selectedRuntime.ramRequirements}</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-sm text-text-secondary font-body">
+                        <HardDrive size={12} className="text-text-tertiary" />
+                        <span className="text-text-tertiary">GPU:</span>{' '}
+                        <span className="font-mono text-[11px]">{selectedRuntime.gpuSupport}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {selectedRuntime.apiSupport && (
+                    <div>
+                      <h4 className="text-xs font-display font-semibold text-text-tertiary uppercase tracking-wider mb-2">API Endpoint</h4>
+                      <code className="block text-xs font-mono text-accent-dim bg-surface-1 p-3 rounded border border-border-subtle">
+                        {selectedRuntime.apiEndpoint}
+                      </code>
+                    </div>
+                  )}
+
+                  <div className="flex gap-3 pt-2">
+                    <Button onClick={handleConfirmRuntime} className="flex-1">
+                      Choose This Runtime
+                      <ArrowRight size={14} />
+                    </Button>
+                  </div>
                 </div>
               </motion.div>
             </motion.div>

@@ -5,7 +5,7 @@ interface AppStore {
   stack: StackSelection
   setHarness: (harness: StackSelection['harness']) => void
   setProvider: (provider: StackSelection['provider']) => void
-  setModel: (model: string) => void
+  setModel: (model: string | null) => void
   setRuntime: (runtime: StackSelection['runtime']) => void
   setLocalModel: (model: StackSelection['localModel']) => void
   resetStack: () => void
