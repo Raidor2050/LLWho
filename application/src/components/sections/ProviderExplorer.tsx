@@ -9,14 +9,16 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { providers } from '@/data/providers'
 import { useAppStore } from '@/stores/app-store'
-import { ExternalLink, Key, X } from 'lucide-react'
-import type { Provider } from '@/types'
+import { ExternalLink, Key, X, Check, ArrowRight, ArrowLeft } from 'lucide-react'
+import type { Provider, ModelPricing } from '@/types'
 
 export function ProviderExplorer({ onNavigate }: { onNavigate: (section: string) => void }) {
   const [search, setSearch] = useState('')
   const [selectedProvider, setSelectedProvider] = useState<Provider | null>(null)
+  const [selectedModel, setSelectedModel] = useState<ModelPricing | null>(null)
+  const [step, setStep] = useState<'list' | 'detail' | 'model'>('list')
   const shouldReduce = useReducedMotion()
-  const { setProvider } = useAppStore()
+  const { setProvider, setModel } = useAppStore()
 
   const filtered = useMemo(() => {
     if (search === '') return providers
@@ -26,15 +28,32 @@ export function ProviderExplorer({ onNavigate }: { onNavigate: (section: string)
     )
   }, [search])
 
-  const handleSelect = (provider: Provider) => {
+  const handleSelectProvider = (provider: Provider) => {
     setSelectedProvider(provider)
+    setSelectedModel(null)
+    setStep('detail')
+  }
+
+  const handlePickModel = () => {
+    setStep('model')
+  }
+
+  const handleSelectModel = (model: ModelPricing) => {
+    setSelectedModel(model)
   }
 
   const handleConfirm = () => {
-    if (selectedProvider) {
+    if (selectedProvider && selectedModel) {
       setProvider(selectedProvider)
+      setModel(selectedModel.name)
       onNavigate('stack')
     }
+  }
+
+  const handleClose = () => {
+    setStep('list')
+    setSelectedProvider(null)
+    setSelectedModel(null)
   }
 
   return (
@@ -70,8 +89,8 @@ export function ProviderExplorer({ onNavigate }: { onNavigate: (section: string)
             <StaggerItem key={provider.id}>
               <Card
                 hover
-                selected={selectedProvider?.id === provider.id}
-                onClick={() => handleSelect(provider)}
+                selected={selectedProvider?.id === provider.id && step === 'list'}
+                onClick={() => handleSelectProvider(provider)}
                 className="h-full"
               >
                 <div className="flex items-start justify-between mb-3">
@@ -128,14 +147,15 @@ export function ProviderExplorer({ onNavigate }: { onNavigate: (section: string)
           ))}
         </StaggerList>
 
-        <AnimatePresence>
-          {selectedProvider && (
+        <AnimatePresence mode="wait">
+          {selectedProvider && step === 'detail' && (
             <motion.div
+              key="detail"
               initial={shouldReduce ? undefined : { opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={shouldReduce ? undefined : { opacity: 0 }}
               className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60"
-              onClick={() => setSelectedProvider(null)}
+              onClick={handleClose}
             >
               <motion.div
                 initial={shouldReduce ? undefined : { scale: 0.95, opacity: 0 }}
@@ -153,17 +173,14 @@ export function ProviderExplorer({ onNavigate }: { onNavigate: (section: string)
                       {selectedProvider.description}
                     </p>
                   </div>
-                  <button
-                    onClick={() => setSelectedProvider(null)}
-                    className="p-1 text-text-muted hover:text-text-primary cursor-pointer"
-                  >
+                  <button onClick={handleClose} className="p-1 text-text-muted hover:text-text-primary cursor-pointer">
                     <X size={16} />
                   </button>
                 </div>
 
                 <div className="space-y-4">
                   <div>
-                    <h4 className="text-xs font-display font-semibold text-text-tertiary uppercase tracking-wider mb-2">Models & Pricing</h4>
+                    <h4 className="text-xs font-display font-semibold text-text-tertiary uppercase tracking-wider mb-2">Available Models</h4>
                     <div className="space-y-2">
                       {selectedProvider.majorModels.map((model) => (
                         <div key={model.name} className="flex items-center justify-between p-2 rounded bg-surface-1 border border-border-subtle">
@@ -173,7 +190,7 @@ export function ProviderExplorer({ onNavigate }: { onNavigate: (section: string)
                           </div>
                           <div className="text-right">
                             <div className="text-xs font-mono text-text-secondary">
-                              In: ${model.inputCost.toFixed(2)} / Out: ${model.outputCost.toFixed(2)}
+                              ${model.inputCost.toFixed(2)} / ${model.outputCost.toFixed(2)}
                             </div>
                             <div className="text-xs text-text-tertiary">{model.bestFor}</div>
                           </div>
@@ -190,8 +207,9 @@ export function ProviderExplorer({ onNavigate }: { onNavigate: (section: string)
                   )}
 
                   <div className="flex gap-3 pt-2">
-                    <Button onClick={handleConfirm} className="flex-1">
-                      Add to Stack
+                    <Button onClick={handlePickModel} className="flex-1">
+                      Choose a Model
+                      <ArrowRight size={14} />
                     </Button>
                     <a href={selectedProvider.apiKeyUrl} target="_blank" rel="noopener noreferrer">
                       <Button variant="secondary">
@@ -200,6 +218,101 @@ export function ProviderExplorer({ onNavigate }: { onNavigate: (section: string)
                       </Button>
                     </a>
                   </div>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+
+          {selectedProvider && step === 'model' && (
+            <motion.div
+              key="model"
+              initial={shouldReduce ? undefined : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={shouldReduce ? undefined : { opacity: 0 }}
+              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60"
+              onClick={handleClose}
+            >
+              <motion.div
+                initial={shouldReduce ? undefined : { scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={shouldReduce ? undefined : { scale: 0.95, opacity: 0 }}
+                className="bg-surface-2 border border-border-default rounded-card p-6 max-w-lg w-full max-h-[80vh] overflow-y-auto"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-start justify-between mb-4">
+                  <div className="flex items-center gap-3">
+                    <button
+                      onClick={() => setStep('detail')}
+                      className="p-1 text-text-muted hover:text-text-primary cursor-pointer"
+                    >
+                      <ArrowLeft size={16} />
+                    </button>
+                    <div>
+                      <p className="text-xs text-text-tertiary font-mono">{selectedProvider.name}</p>
+                      <h3 className="font-display font-bold text-lg text-text-primary">
+                        Pick a Model
+                      </h3>
+                    </div>
+                  </div>
+                  <button onClick={handleClose} className="p-1 text-text-muted hover:text-text-primary cursor-pointer">
+                    <X size={16} />
+                  </button>
+                </div>
+
+                <p className="text-sm text-text-secondary font-body mb-4">
+                  Select the specific model you want to use. This determines intelligence, speed, and cost.
+                </p>
+
+                <div className="space-y-2 mb-6">
+                  {selectedProvider.majorModels.map((model) => {
+                    const isSelected = selectedModel?.name === model.name
+                    return (
+                      <button
+                        key={model.name}
+                        onClick={() => handleSelectModel(model)}
+                        className={`w-full text-left p-3 rounded-card border transition-all cursor-pointer ${
+                          isSelected
+                            ? 'border-accent bg-accent/5'
+                            : 'border-border-subtle bg-surface-1 hover:border-border-default hover:bg-surface-3'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="font-mono text-sm text-text-primary font-medium">
+                            {model.name}
+                          </span>
+                          {isSelected && (
+                            <div className="p-1 rounded-full bg-accent text-black">
+                              <Check size={10} />
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-text-tertiary">{model.context} context</span>
+                          <span className="text-xs font-mono text-text-secondary">
+                            ${model.inputCost.toFixed(2)} in / ${model.outputCost.toFixed(2)} out
+                          </span>
+                        </div>
+                        <p className="text-xs text-text-tertiary mt-1">{model.bestFor}</p>
+                      </button>
+                    )
+                  })}
+                </div>
+
+                <div className="flex gap-3">
+                  <Button
+                    onClick={handleConfirm}
+                    disabled={!selectedModel}
+                    className="flex-1"
+                  >
+                    {selectedModel ? (
+                      <>
+                        Add {selectedModel.name} to Stack
+                        <ArrowRight size={14} />
+                      </>
+                    ) : (
+                      'Select a model first'
+                    )}
+                  </Button>
                 </div>
               </motion.div>
             </motion.div>
