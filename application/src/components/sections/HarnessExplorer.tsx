@@ -57,7 +57,7 @@ export function HarnessExplorer({ onNavigate }: { onNavigate: (section: string) 
   const handleConfirm = () => {
     if (selectedHarness) {
       setHarness(selectedHarness)
-      onNavigate('stack')
+      onNavigate('providers')
     }
   }
 
